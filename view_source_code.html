@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Car Troubleshooter - Source Code Explorer</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .file-browser {
+            background: #252526;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .file {
+            padding: 5px;
+            margin: 2px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+        .file:hover {
+            background: #2d2d2d;
+        }
+        .code-viewer {
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 10px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        pre {
+            margin: 0;
+            font-size: 14px;
+        }
+        h1, h2 {
+            color: white;
+        }
+        .stats {
+            background: #2d2d2d;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 Car Troubleshooter Expert System</h1>
+            <p>Complete Source Code Explorer</p>
+        </div>
+        
+        <div class="file-browser">
+            <h2>📁 Project Structure</h2>
+            <div id="file-tree"></div>
+        </div>
+        
+        <div class="code-viewer">
+            <h2>📄 Source Code</h2>
+            <div id="code-content">
+                <p>Click on any file to view its source code</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const files = {
+            'src/knowledge_base/car_kb.pl': 'Prolog Knowledge Base',
+            'src/integration/hybrid_engine.py': 'Hybrid Engine (Python)',
+            'src/interface/streamlit_app_simple.py': 'Web Interface',
+            'src/ml_model/train_simple.py': 'ML Training Script',
+            'requirements.txt': 'Dependencies',
+            'README.md': 'Documentation',
+            'launch.sh': 'Launcher Script'
+        };
+        
+        const fileTree = document.getElementById('file-tree');
+        const codeContent = document.getElementById('code-content');
+        
+        // Build file tree
+        for (const [path, desc] of Object.entries(files)) {
+            const fileDiv = document.createElement('div');
+            fileDiv.className = 'file';
+            fileDiv.innerHTML = `📄 ${path} - ${desc}`;
+            fileDiv.onclick = () => loadFile(path);
+            fileTree.appendChild(fileDiv);
+        }
+        
+        function loadFile(path) {
+            codeContent.innerHTML = '<p>Loading...</p>';
+            
+            // In real implementation, you'd load actual files
+            // For now, show instructions
+            codeContent.innerHTML = `
+                <pre>
+To view complete source code:
+1. Open the package zip file
+2. Navigate to: ${path}
+3. Open with any text editor
+
+All source files are included in the client package.
+                </pre>
+            `;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,770 @@
+================================================================================
+CAR TROUBLESHOOTER EXPERT SYSTEM - COMPLETE SOURCE CODE
+Generated: $(date)
+================================================================================
+
+
+
+================================================================================
+
+PYTHON SOURCE FILES
+================================================================================
+
+
+
+=========================================
+FILE: src/__init__.py
+=========================================\n
+
+
+=========================================
+FILE: src/integration/hybrid_engine.py
+=========================================\n
+#!/usr/bin/env python3
+"""
+Hybrid Engine combining Prolog Expert System with Machine Learning
+"""
+
+from pyswip import Prolog
+import joblib
+import os
+import sys
+
+class HybridCarTroubleshooter:
+    def __init__(self):
+        print("="*50)
+        print("🔧 Initializing Hybrid Car Troubleshooter")
+        print("="*50)
+        
+        # Initialize Prolog
+        self.prolog = Prolog()
+        prolog_path = os.path.join('src', 'knowledge_base', 'car_kb.pl')
+        self.prolog.consult(prolog_path)
+        print("✅ Prolog Expert System loaded")
+        
+        # Load ML model
+        model_path = os.path.join('models', 'car_fault_model.pkl')
+        if os.path.exists(model_path):
+            self.ml_model = joblib.load(model_path)
+            print("✅ ML Model loaded")
+        else:
+            print("⚠️ ML Model not found. Run python3 src/ml_model/train_model.py first")
+            self.ml_model = None
+        
+        self.symptoms = []
+        print("✅ System ready!\n")
+    
+    def add_symptom(self, symptom):
+        """Add a symptom to the system"""
+        self.symptoms.append(symptom)
+        self.prolog.assertz(f"symptom_observed({symptom})")
+        print(f"   ✓ Added: {symptom}")
+    
+    def ml_predict(self):
+        """Predict using Machine Learning"""
+        if self.ml_model is None:
+            return None
+        
+        # Create feature vector (12 symptoms in specific order)
+        feature_order = [
+            'no_lights', 'dim_lights', 'no_crank', 'click_sound',
+            'battery_warning', 'slow_crank', 'cranks_no_start',
+            'misfires', 'rough_idle', 'hissing_sound', 
+            'overheating', 'steam_from_hood'
+        ]
+        
+        vector = [1 if s in self.symptoms else 0 for s in feature_order]
+        
+        # Predict
+        prediction = self.ml_model.predict([vector])[0]
+        probabilities = self.ml_model.predict_proba([vector])[0]
+        confidence = max(probabilities) * 100
+        
+        return {'fault': prediction, 'confidence': confidence}
+    
+    def prolog_diagnose(self):
+        """Diagnose using Prolog Expert System"""
+        try:
+            # Query Prolog for diagnosis
+            query = "diagnose(Fault, Confidence)"
+            results = list(self.prolog.query(query))
+            
+            if results:
+                return {
+                    'fault': results[0]['Fault'],
+                    'confidence': results[0]['Confidence']
+                }
+            else:
+                return None
+        except Exception as e:
+            print(f"Prolog error: {e}")
+            return None
+    
+    def hybrid_diagnose(self, mode='ensemble'):
+        """
+        Hybrid diagnosis combining both systems
+        modes: 'ml', 'expert', 'ensemble', 'weighted'
+        """
+        print("\n" + "="*50)
+        print("🔍 RUNNING HYBRID DIAGNOSIS")
+        print("="*50)
+        print(f"📋 Symptoms: {', '.join(self.symptoms) if self.symptoms else 'None'}")
+        print(f"🎯 Mode: {mode.upper()}")
+        print("-"*50)
+        
+        # Get predictions
+        ml_result = self.ml_predict() if self.ml_model else None
+        prolog_result = self.prolog_diagnose()
+        
+        if mode == 'ml' and ml_result:
+            result = ml_result
+            result['method'] = 'Machine Learning'
+            
+        elif mode == 'expert' and prolog_result:
+            result = prolog_result
+            result['method'] = 'Expert System (Prolog)'
+            
+        elif mode == 'ensemble':
+            # Use ML if confidence > 80%, otherwise use Prolog
+            if ml_result and ml_result['confidence'] > 80:
+                result = ml_result
+                result['method'] = 'ML (High Confidence)'
+            elif prolog_result:
+                result = prolog_result
+                result['method'] = 'Expert System (Default)'
+            else:
+                result = None
+                
+        elif mode == 'weighted':
+            # Weighted average (40% ML, 60% Prolog)
+            if ml_result and prolog_result:
+                avg_confidence = (ml_result['confidence'] * 0.4 + prolog_result['confidence'] * 0.6)
+                # Use Prolog's fault (more reliable)
+                result = {
+                    'fault': prolog_result['fault'],
+                    'confidence': avg_confidence,
+                    'method': 'Weighted (40% ML + 60% Expert)'
+                }
+            elif ml_result:
+                result = ml_result
+                result['method'] = 'ML Only'
+            elif prolog_result:
+                result = prolog_result
+                result['method'] = 'Expert Only'
+            else:
+                result = None
+        else:
+            result = prolog_result or ml_result
+            if result:
+                result['method'] = 'Fallback'
+        
+        # Display results
+        if result:
+            print(f"\n🎯 DIAGNOSIS: {result['fault'].replace('_', ' ').upper()}")
+            print(f"📊 CONFIDENCE: {result['confidence']:.1f}%")
+            print(f"🧠 METHOD: {result['method']}")
+        else:
+            print("\n❌ No diagnosis possible. Please add more symptoms.")
+        
+        print("="*50)
+        return result
+    
+    def reset(self):
+        """Reset the system"""
+        self.symptoms = []
+        self.prolog.retractall("symptom_observed(_)")
+        print("🔄 System reset. All symptoms cleared.")
+    
+    def interactive_mode(self):
+        """Interactive mode for user input"""
+        print("\n" + "="*50)
+        print("🎮 INTERACTIVE MODE")
+        print("="*50)
+        print("Enter symptoms one by one. Type 'done' to finish.")
+        print("Available symptoms: no_lights, dim_lights, no_crank, click_sound,")
+        print("battery_warning, slow_crank, cranks_no_start, misfires,")
+        print("rough_idle, hissing_sound, overheating, steam_from_hood")
+        print("-"*50)
+        
+        while True:
+            symptom = input("Symptom: ").strip().lower()
+            if symptom == 'done':
+                break
+            if symptom:
+                self.add_symptom(symptom)
+        
+        return self.hybrid_diagnose(mode='weighted')
+
+def main():
+    """Main function to run the hybrid system"""
+    troubleshooter = HybridCarTroubleshooter()
+    
+    # Demo with sample symptoms
+    print("Running demo with sample symptoms...")
+    troubleshooter.add_symptom('no_lights')
+    troubleshooter.add_symptom('no_crank')
+    troubleshooter.add_symptom('click_sound')
+    
+    # Run hybrid diagnosis
+    result = troubleshooter.hybrid_diagnose(mode='weighted')
+    
+    print("\n" + "="*50)
+    print("💡 RECOMMENDED ACTIONS:")
+    print("="*50)
+    if result and result['fault'] == 'dead_battery':
+        print("1. Check battery terminals for corrosion")
+        print("2. Test battery voltage (should be 12.6V)")
+        print("3. Try jump starting the car")
+        print("4. Replace battery if >3 years old")
+
+if __name__ == "__main__":
+    main()
+
+
+=========================================
+FILE: src/integration/__init__.py
+=========================================\n
+
+
+=========================================
+FILE: src/interface/__init__.py
+=========================================\n
+
+
+=========================================
+FILE: src/interface/streamlit_app.py
+=========================================\n
+#!/usr/bin/env python3
+"""
+Car Troubleshooter - Web Interface
+Beautiful UI for Hybrid Expert System
+"""
+
+import streamlit as st
+import sys
+import os
+import pandas as pd
+import plotly.graph_objects as go
+
+# Add parent to path
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from integration.hybrid_engine import HybridCarTroubleshooter
+
+# Page config
+st.set_page_config(
+    page_title="Car Troubleshooter",
+    page_icon="🚗",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Custom CSS
+st.markdown("""
+<style>
+    .main-header {
+        background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        padding: 2rem;
+        border-radius: 10px;
+        color: white;
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+    .diagnosis-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 1.5rem;
+        border-radius: 15px;
+        color: white;
+        margin: 1rem 0;
+    }
+    .stButton>button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 0.5rem 2rem;
+        border-radius: 25px;
+        font-weight: bold;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# Initialize session state
+if 'engine' not in st.session_state:
+    st.session_state.engine = HybridCarTroubleshooter()
+if 'diagnosis' not in st.session_state:
+    st.session_state.diagnosis = None
+
+# Header
+st.markdown("""
+<div class="main-header">
+    <h1>🚗 Car Troubleshooter Expert System</h1>
+    <p>Hybrid AI: Machine Learning + Prolog Expert System</p>
+</div>
+""", unsafe_allow_html=True)
+
+# Sidebar
+with st.sidebar:
+    st.title("⚙️ Controls")
+    
+    diagnosis_mode = st.selectbox(
+        "Diagnosis Mode",
+        ["weighted", "ensemble", "ml", "expert"],
+        format_func=lambda x: {
+            "weighted": "🎯 Weighted (40% ML + 60% Expert)",
+            "ensemble": "🤖 Ensemble (ML if confident)",
+            "ml": "💻 Machine Learning Only",
+            "expert": "🧠 Expert System Only"
+        }[x]
+    )
+    
+    st.divider()
+    
+    if st.button("🔄 Reset System", use_container_width=True):
+        st.session_state.engine.reset()
+        st.session_state.diagnosis = None
+        st.rerun()
+    
+    st.divider()
+    
+    st.info("💡 **Tip:** Select symptoms your car is experiencing. The system combines ML predictions with expert rules for accurate diagnosis.")
+
+# Main content
+col1, col2 = st.columns([1, 1])
+
+with col1:
+    st.subheader("🔍 Select Symptoms")
+    
+    # Symptom categories
+    electrical = st.expander("⚡ Electrical System", expanded=True)
+    with electrical:
+        no_lights = st.checkbox("❌ No lights")
+        dim_lights = st.checkbox("🔆 Dim lights")
+        no_crank = st.checkbox("🔇 No crank/start")
+        click_sound = st.checkbox("🔊 Clicking sound")
+        battery_warning = st.checkbox("⚠️ Battery warning light")
+        slow_crank = st.checkbox("🐌 Slow crank")
+    
+    engine = st.expander("🔧 Engine Problems", expanded=True)
+    with engine:
+        cranks_no_start = st.checkbox("🔄 Cranks but no start")
+        misfires = st.checkbox("💥 Engine misfires")
+        rough_idle = st.checkbox("📳 Rough idle")
+        hissing_sound = st.checkbox("🔊 Hissing sound")
+    
+    cooling = st.expander("🌡️ Cooling System", expanded=True)
+    with cooling:
+        overheating = st.checkbox("🌡️ Engine overheating")
+        steam_from_hood = st.checkbox("💨 Steam from hood")
+    
+    # Collect symptoms
+    symptoms = []
+    if no_lights: symptoms.append('no_lights')
+    if dim_lights: symptoms.append('dim_lights')
+    if no_crank: symptoms.append('no_crank')
+    if click_sound: symptoms.append('click_sound')
+    if battery_warning: symptoms.append('battery_warning')
+    if slow_crank: symptoms.append('slow_crank')
+    if cranks_no_start: symptoms.append('cranks_no_start')
+    if misfires: symptoms.append('misfires')
+    if rough_idle: symptoms.append('rough_idle')
+    if hissing_sound: symptoms.append('hissing_sound')
+    if overheating: symptoms.append('overheating')
+    if steam_from_hood: symptoms.append('steam_from_hood')
+    
+    if st.button("🔍 Diagnose Now", use_container_width=True, type="primary"):
+        if symptoms:
+            # Clear previous symptoms
+            st.session_state.engine.reset()
+            # Add new symptoms
+            for symptom in symptoms:
+                st.session_state.engine.add_symptom(symptom)
+            # Run diagnosis
+            st.session_state.diagnosis = st.session_state.engine.hybrid_diagnose(mode=diagnosis_mode)
+        else:
+            st.warning("Please select at least one symptom")
+
+with col2:
+    st.subheader("📋 Diagnosis Results")
+    
+    if st.session_state.diagnosis:
+        diag = st.session_state.diagnosis
+        
+        # Confidence color
+        conf = diag['confidence']
+        if conf > 70:
+            conf_color = "🟢"
+        elif conf > 40:
+            conf_color = "🟡"
+        else:
+            conf_color = "🔴"
+        
+        # Display diagnosis card
+        st.markdown(f"""
+        <div class="diagnosis-card">
+            <h2 style="margin:0">🎯 Diagnosis</h2>
+            <h1 style="margin:0; font-size:2rem">{diag['fault'].replace('_', ' ').upper()}</h1>
+            <hr>
+            <p>{conf_color} Confidence: {conf:.1f}%</p>
+            <p>🧠 Method: {diag.get('method', 'Hybrid')}</p>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        # Gauge chart
+        fig = go.Figure(go.Indicator(
+            mode = "gauge+number",
+            value = conf,
+            title = {'text': "Confidence Level"},
+            domain = {'x': [0, 1], 'y': [0, 1]},
+            gauge = {
+                'axis': {'range': [None, 100]},
+                'bar': {'color': "#667eea"},
+                'steps': [
+                    {'range': [0, 40], 'color': "#ffcccc"},
+                    {'range': [40, 70], 'color': "#ffffcc"},
+                    {'range': [70, 100], 'color': "#ccffcc"}
+                ]
+            }
+        ))
+        fig.update_layout(height=300, margin=dict(l=20, r=20, t=40, b=20))
+        st.plotly_chart(fig, use_container_width=True)
+        
+        # Recommended actions
+        st.subheader("🔧 Recommended Actions")
+        
+        actions = {
+            'dead_battery': [
+                "🔋 Check battery terminals for corrosion",
+                "📊 Test battery voltage (should be 12.6V)",
+                "🔌 Try jump starting the car",
+                "🔄 Replace battery if >3 years old"
+            ],
+            'bad_alternator': [
+                "⚡ Test alternator output (13.8-14.5V while running)",
+                "🔧 Check alternator belt tension",
+                "🔌 Inspect wiring connections",
+                "🔄 Replace alternator if output low"
+            ],
+            'bad_starter': [
+                "🔨 Tap starter with hammer (temporary fix)",
+                "🔌 Check starter relay and fuse",
+                "📊 Test starter with multimeter",
+                "🔄 Replace starter if faulty"
+            ],
+            'no_fuel': [
+                "👂 Listen for fuel pump whine (key ON)",
+                "🔌 Check fuel pump relay and fuse",
+                "📊 Test fuel pressure with gauge",
+                "🔄 Replace fuel filter if clogged"
+            ],
+            'spark_plugs_failed': [
+                "🔧 Inspect spark plugs for wear or fouling",
+                "📏 Check spark plug gap",
+                "🔄 Replace spark plugs if worn",
+                "🔌 Check spark plug wires"
+            ],
+            'overheating': [
+                "🌡️ Check coolant level",
+                "🔍 Inspect for leaks in cooling system",
+                "🌊 Check radiator and hoses",
+                "🔧 Test thermostat operation"
+            ]
+        }
+        
+        fault = diag['fault']
+        if fault in actions:
+            for action in actions[fault]:
+                st.write(action)
+        else:
+            st.write("📞 Consult a professional mechanic for detailed diagnosis")
+    else:
+        st.info("👈 Select symptoms and click 'Diagnose Now' to start")
+
+# Footer
+st.divider()
+st.markdown("""
+<div style="text-align: center; color: gray; padding: 1rem;">
+    Car Troubleshooter Expert System | Hybrid AI (ML + Prolog) | Built with Streamlit
+</div>
+""", unsafe_allow_html=True)
+
+
+=========================================
+FILE: src/knowledge_base/__init__.py
+=========================================\n
+
+
+=========================================
+FILE: src/ml_model/__init__.py
+=========================================\n
+
+
+=========================================
+FILE: src/ml_model/train_model.py
+=========================================\n
+#!/usr/bin/env python3
+"""
+Train Machine Learning model for car fault prediction
+"""
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, classification_report
+import joblib
+import os
+
+def generate_training_data():
+    """Generate synthetic training data"""
+    np.random.seed(42)
+    
+    # Define symptoms
+    symptoms = [
+        'no_lights', 'dim_lights', 'no_crank', 'click_sound',
+        'battery_warning', 'slow_crank', 'cranks_no_start',
+        'misfires', 'rough_idle', 'hissing_sound', 
+        'overheating', 'steam_from_hood'
+    ]
+    
+    # Define fault patterns
+    fault_patterns = {
+        'dead_battery': [1,0,1,1,0,0,0,0,0,0,0,0],
+        'bad_alternator': [0,1,0,0,1,1,0,0,0,0,0,0],
+        'bad_starter': [0,0,1,1,0,0,0,0,0,0,0,0],
+        'no_fuel': [0,0,0,0,0,0,1,0,0,0,0,0],
+        'spark_plugs_failed': [0,0,0,0,0,0,0,1,1,0,0,0],
+        'vacuum_leak': [0,0,0,0,0,0,0,0,1,1,0,0],
+        'overheating': [0,0,0,0,0,0,0,0,0,0,1,1]
+    }
+    
+    X = []
+    y = []
+    
+    for fault, pattern in fault_patterns.items():
+        for _ in range(200):  # 200 samples per fault
+            # Add noise (real-world variation)
+            noisy_pattern = []
+            for p in pattern:
+                if p == 1:
+                    noisy_pattern.append(1 if np.random.random() < 0.85 else 0)
+                else:
+                    noisy_pattern.append(1 if np.random.random() < 0.10 else 0)
+            X.append(noisy_pattern)
+            y.append(fault)
+    
+    return pd.DataFrame(X, columns=symptoms), pd.Series(y)
+
+def main():
+    print("🚗 Training Car Fault Prediction Model...")
+    
+    # Generate data
+    X, y = generate_training_data()
+    print(f"📊 Dataset size: {len(X)} samples, {len(X.columns)} features")
+    
+    # Split data
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+    
+    # Train model
+    model = RandomForestClassifier(
+        n_estimators=100,
+        max_depth=10,
+        random_state=42
+    )
+    
+    model.fit(X_train, y_train)
+    
+    # Evaluate
+    y_pred = model.predict(X_test)
+    accuracy = accuracy_score(y_test, y_pred)
+    
+    print(f"✅ Model trained!")
+    print(f"🎯 Accuracy: {accuracy:.2%}")
+    print("\n📋 Classification Report:")
+    print(classification_report(y_test, y_pred))
+    
+    # Save model
+    os.makedirs('models', exist_ok=True)
+    joblib.dump(model, 'models/car_fault_model.pkl')
+    print("💾 Model saved to models/car_fault_model.pkl")
+    
+    # Feature importance
+    importance = pd.DataFrame({
+        'feature': X.columns,
+        'importance': model.feature_importances_
+    }).sort_values('importance', ascending=False)
+    
+    print("\n🔍 Top 5 Most Important Symptoms:")
+    print(importance.head())
+    
+    return model
+
+if __name__ == "__main__":
+    main()
+
+
+=========================================
+FILE: src/knowledge_base/car_kb.pl
+=========================================\n
+% ============================================
+% CAR TROUBLESHOOTER EXPERT SYSTEM
+% Knowledge Base
+% ============================================
+
+:- dynamic symptom_observed/1.
+
+% ===== DIAGNOSIS RULES =====
+
+% Battery/Electrical issues
+diagnose(dead_battery, 95) :-
+    symptom_observed(no_lights),
+    symptom_observed(no_crank),
+    symptom_observed(click_sound).
+
+diagnose(bad_alternator, 90) :-
+    symptom_observed(dim_lights),
+    symptom_observed(battery_warning),
+    symptom_observed(slow_crank).
+
+diagnose(bad_starter, 85) :-
+    symptom_observed(click_sound),
+    symptom_observed(no_crank),
+    \+ symptom_observed(no_lights).
+
+% Engine issues
+diagnose(no_fuel, 95) :-
+    symptom_observed(cranks_no_start).
+
+diagnose(spark_plugs_failed, 90) :-
+    symptom_observed(misfires),
+    symptom_observed(rough_idle).
+
+diagnose(vacuum_leak, 85) :-
+    symptom_observed(rough_idle),
+    symptom_observed(hissing_sound).
+
+% Cooling issues
+diagnose(overheating, 90) :-
+    symptom_observed(overheating),
+    symptom_observed(steam_from_hood).
+
+diagnose(low_coolant, 85) :-
+    symptom_observed(overheating).
+
+% ===== TEST FUNCTIONS =====
+
+test_battery :-
+    retractall(symptom_observed(_)),
+    assertz(symptom_observed(no_lights)),
+    assertz(symptom_observed(no_crank)),
+    assertz(symptom_observed(click_sound)),
+    diagnose(Fault, Confidence),
+    write('================================='), nl,
+    write('TEST RESULT'), nl,
+    write('================================='), nl,
+    format('Diagnosis: ~w', [Fault]), nl,
+    format('Confidence: ~w%', [Confidence]), nl.
+
+test_alternator :-
+    retractall(symptom_observed(_)),
+    assertz(symptom_observed(dim_lights)),
+    assertz(symptom_observed(battery_warning)),
+    assertz(symptom_observed(slow_crank)),
+    diagnose(Fault, Confidence),
+    write('================================='), nl,
+    write('TEST RESULT'), nl,
+    write('================================='), nl,
+    format('Diagnosis: ~w', [Fault]), nl,
+    format('Confidence: ~w%', [Confidence]), nl.
+
+test_no_fuel :-
+    retractall(symptom_observed(_)),
+    assertz(symptom_observed(cranks_no_start)),
+    diagnose(Fault, Confidence),
+    write('================================='), nl,
+    write('TEST RESULT'), nl,
+    write('================================='), nl,
+    format('Diagnosis: ~w', [Fault]), nl,
+    format('Confidence: ~w%', [Confidence]), nl.
+
+% ===== HELPER FUNCTIONS =====
+
+help :-
+    write('================================='), nl,
+    write('AVAILABLE SYMPTOMS'), nl,
+    write('================================='), nl,
+    write('Electrical: no_lights, dim_lights, no_crank, click_sound'), nl,
+    write('           battery_warning, slow_crank'), nl,
+    write('Engine: cranks_no_start, misfires, rough_idle, hissing_sound'), nl,
+    write('Cooling: overheating, steam_from_hood'), nl,
+    nl,
+    write('HOW TO USE:'), nl,
+    write('1. Add symptoms: symptom_observed(symptom_name).'), nl,
+    write('2. Run diagnosis: diagnose(Fault, Confidence).'), nl,
+    write('3. Run tests: test_battery., test_alternator., etc.'), nl.
+
+clear_symptoms :-
+    retractall(symptom_observed(_)),
+    write('All symptoms cleared.'), nl.
+
+% ===== INTERACTIVE MODE =====
+
+interactive :-
+    write('================================='), nl,
+    write('CAR TROUBLESHOOTER - INTERACTIVE MODE'), nl,
+    write('================================='), nl,
+    write('Enter symptoms (type "done" to finish):'), nl,
+    collect_symptoms,
+    diagnose(Fault, Confidence),
+    display_result(Fault, Confidence).
+
+collect_symptoms :-
+    write('Symptom: '),
+    read(Symptom),
+    Symptom \= done,
+    assertz(symptom_observed(Symptom)),
+    collect_symptoms.
+collect_symptoms.
+
+display_result(Fault, Confidence) :-
+    nl, write('================================='), nl,
+    write('DIAGNOSIS RESULT'), nl,
+    write('================================='), nl,
+    format('Primary Fault: ~w', [Fault]), nl,
+    format('Confidence: ~w%', [Confidence]), nl,
+    write('================================='), nl.
+
+
+=========================================
+FILE: requirements.txt
+=========================================\n
+pyswip==0.2.10
+streamlit==1.28.0
+pandas==2.0.3
+numpy==1.24.3
+scikit-learn==1.3.0
+matplotlib==3.7.2
+plotly==5.16.0
+joblib==1.3.2
+
+
+=========================================
+FILE: launch.sh
+=========================================\n
+
+
+=========================================
+FILE: README.md
+=========================================\n
+# 🚗 Car Troubleshooter Expert System
+
+A hybrid AI system combining Prolog Expert System with Machine Learning.
+
+## Installation
+
+### Install SWI-Prolog:
+sudo apt-get install swi-prolog
+
+### Install Python packages:
+pip3 install -r requirements.txt
